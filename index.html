@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>nyarn counter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #FDF6EC;
+      color: #5D5D5D;
+    }
+    @keyframes nyarn-jump {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-30px) scale(1.1); }
+    }
+    .animate-nyarn-jump {
+      animation: nyarn-jump 0.6s ease-in-out infinite;
+    }
+    .btn-shadow {
+      box-shadow: 0 4px 0 0 rgba(0,0,0,0.1);
+    }
+    .btn-active:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 0 rgba(0,0,0,0.1);
+    }
+    .finish-btn {
+      box-shadow: 0 8px 0 0 #DB2777; /* pink-600 */
+    }
+    .finish-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 4px 0 0 #DB2777;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-6 max-w-md mx-auto overflow-hidden">
+
+  <!-- 【上部】デジタル式のタイマー -->
+  <div class="w-full space-y-4 text-center mt-4">
+    <div id="timer-display" class="text-4xl font-bold tracking-widest bg-white py-4 rounded-3xl shadow-sm border-2 border-[#E9E1D6]">
+      00:00:00
+    </div>
+    <div class="flex gap-4">
+      <button id="timer-toggle" class="flex-1 py-3 px-6 bg-green-200 hover:bg-green-300 text-green-800 rounded-2xl font-bold text-lg btn-shadow btn-active transition-all">
+        START
+      </button>
+      <button id="timer-reset" class="flex-1 py-3 px-6 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-2xl font-bold text-lg btn-shadow btn-active transition-all">
+        RESET
+      </button>
+    </div>
+  </div>
+
+  <!-- 【中央】nyarnの画像 -->
+  <div class="relative flex-grow flex items-center justify-center py-8">
+    <div id="nyarn-container" class="transition-all duration-300">
+      <img
+        id="nyarn-image"
+        src="nyarn_normal.png"
+        alt="Nyarn"
+        class="w-64 h-64 object-contain"
+        onerror="this.src='https://picsum.photos/seed/nyarn/400/400'"
+      />
+      <div id="heart-effect" class="absolute -top-4 -right-4 text-pink-400 text-4xl hidden animate-pulse">
+        ❤️
+      </div>
+    </div>
+  </div>
+
+  <!-- 【下部】段数カウンター -->
+  <div class="w-full space-y-6 mb-8">
+    <div class="flex items-center justify-between bg-white p-4 rounded-3xl shadow-sm border-2 border-[#E9E1D6]">
+      <button id="count-minus" class="w-20 h-20 bg-gray-100 hover:bg-gray-200 rounded-2xl text-4xl font-bold flex items-center justify-center btn-active transition-all select-none">
+        ー
+      </button>
+      <div class="text-center">
+        <span class="text-xs text-gray-400 font-bold uppercase tracking-wider">Rows</span>
+        <div id="row-count" class="text-6xl font-bold">0</div>
+      </div>
+      <button id="count-plus" class="w-20 h-20 bg-pink-100 hover:bg-pink-200 text-pink-600 rounded-2xl text-4xl font-bold flex items-center justify-center btn-active transition-all select-none">
+        ＋
+      </button>
+    </div>
+
+    <!-- 【最下部】Finish & Feed ボタン -->
+    <button id="finish-btn" class="w-full py-5 bg-pink-400 hover:bg-pink-500 text-white text-2xl font-bold rounded-3xl finish-btn transition-all active:scale-[0.98]">
+      ✨ Finish & Feed (Reset)
+    </button>
+  </div>
+
+  <p class="text-xs text-gray-400 pb-2">© nyarn counter 2025</p>
+
+  <script>
+    // --- State Variables ---
+    let count = 0;
+    let seconds = 0;
+    let isRunning = false;
+    let timerInterval = null;
+
+    // --- DOM Elements ---
+    const timerDisplay = document.getElementById('timer-display');
+    const timerToggleBtn = document.getElementById('timer-toggle');
+    const timerResetBtn = document.getElementById('timer-reset');
+    const rowCountDisplay = document.getElementById('row-count');
+    const countPlusBtn = document.getElementById('count-plus');
+    const countMinusBtn = document.getElementById('count-minus');
+    const finishBtn = document.getElementById('finish-btn');
+    const nyarnImage = document.getElementById('nyarn-image');
+    const nyarnContainer = document.getElementById('nyarn-container');
+    const heartEffect = document.getElementById('heart-effect');
+
+    // --- Timer Logic ---
+    function formatTime(totalSeconds) {
+      const h = Math.floor(totalSeconds / 3600);
+      const m = Math.floor((totalSeconds % 3600) / 60);
+      const s = totalSeconds % 60;
+      return [h, m, s].map(v => v.toString().padStart(2, '0')).join(':');
+    }
+
+    function updateTimer() {
+      timerDisplay.textContent = formatTime(seconds);
+    }
+
+    function toggleTimer() {
+      if (isRunning) {
+        clearInterval(timerInterval);
+        timerToggleBtn.textContent = 'START';
+        timerToggleBtn.classList.replace('bg-orange-200', 'bg-green-200');
+        timerToggleBtn.classList.replace('text-orange-800', 'text-green-800');
+      } else {
+        timerInterval = setInterval(() => {
+          seconds++;
+          updateTimer();
+        }, 1000);
+        timerToggleBtn.textContent = 'STOP';
+        timerToggleBtn.classList.replace('bg-green-200', 'bg-orange-200');
+        timerToggleBtn.classList.replace('text-green-800', 'text-orange-800');
+      }
+      isRunning = !isRunning;
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      isRunning = false;
+      seconds = 0;
+      updateTimer();
+      timerToggleBtn.textContent = 'START';
+      timerToggleBtn.classList.replace('bg-orange-200', 'bg-green-200');
+      timerToggleBtn.classList.replace('text-orange-800', 'text-green-800');
+    }
+
+    // --- Counter Logic ---
+    function updateCounter() {
+      rowCountDisplay.textContent = count;
+    }
+
+    // --- Finish & Feed Action ---
+    function finishAndFeed() {
+      // 1. Reset everything
+      count = 0;
+      seconds = 0;
+      updateCounter();
+      updateTimer();
+      if (isRunning) toggleTimer(); // Stop timer if running
+
+      // 2. Change image to happy
+      nyarnImage.src = 'nyarn_happy.png';
+      // 3. Add jump animation and heart
+      nyarnContainer.classList.add('animate-nyarn-jump');
+      heartEffect.classList.remove('hidden');
+
+      // 4. Revert after 3 seconds
+      setTimeout(() => {
+        nyarnImage.src = 'nyarn_normal.png';
+        nyarnContainer.classList.remove('animate-nyarn-jump');
+        heartEffect.classList.add('hidden');
+      }, 3000);
+    }
+
+    // --- Event Listeners ---
+    timerToggleBtn.addEventListener('click', toggleTimer);
+    timerResetBtn.addEventListener('click', resetTimer);
+
+    countPlusBtn.addEventListener('click', () => {
+      count++;
+      updateCounter();
+    });
+
+    countMinusBtn.addEventListener('click', () => {
+      if (count > 0) {
+        count--;
+        updateCounter();
+      }
+    });
+
+    finishBtn.addEventListener('click', finishAndFeed);
+
+    // Initial load
+    updateTimer();
+    updateCounter();
+  </script>
+</body>
+</html>
